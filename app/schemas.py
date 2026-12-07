@@ -130,3 +130,19 @@ class ShiftReportIn(BaseModel):
     challenges: str = Field(default="", max_length=10_000)
     handover: str = Field(default="", max_length=10_000)
     attendance_notes: str = Field(default="", max_length=10_000)
+
+
+class MediaOutputIn(BaseModel):
+    work_date: date
+    employee_id: int
+    programme_name: str = Field(default="", max_length=160)
+    episodes_count: int = Field(default=0, ge=0, le=10_000)
+    live_count: int = Field(default=0, ge=0, le=10_000)
+    story_count: int = Field(default=0, ge=0, le=10_000)
+    client_production_count: int = Field(default=0, ge=0, le=10_000)
+    notes: str = Field(default="", max_length=5000)
+
+    @field_validator("programme_name", "notes", mode="before")
+    @classmethod
+    def strip_media_text(cls, value):
+        return value.strip() if isinstance(value, str) else value

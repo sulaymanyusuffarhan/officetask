@@ -202,6 +202,9 @@ def test_local_branding_and_security_headers(system):
     assert page.status_code == 200
     assert "/static/images/emblem.png" in page.text
     assert "/static/images/tbc-digital-logo.jpg" in page.text
+    app_js=client.get("/static/js/app.js")
+    assert app_js.status_code==200 and "Jambo / Asubuhi hii" in app_js.text and "Mpira NBC" in app_js.text
+    assert "none assigned" in app_js.text and "Client production" in app_js.text
     assert page.headers["x-content-type-options"] == "nosniff"
     assert client.get("/static/images/emblem.png").headers["content-type"] == "image/png"
     assert client.get("/static/images/tbc-digital-logo.jpg").headers["content-type"] == "image/jpeg"
