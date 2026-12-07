@@ -21,9 +21,9 @@ from app.core.dependencies import ADMIN, EDITOR, HEAD, PLANNER, SHIFT_LEADER, ST
 from app.core.roles import ROLE_NAMES
 from app.core.security import hash_password, verify_password
 from app.db.session import get_db
-from app.models.models import (Attachment, AttendanceRecord, AuditLog, Department, Role, Shift, ShiftReport,
+from app.models.models import (Attachment, AttendanceRecord, AuditLog, Department, MediaOutputEntry, Role, Shift, ShiftReport,
     Submission, Task, TaskHistory, Timetable, TimetableAssignment, User, Verification)
-from app.schemas import (AssignmentCreate, AssignmentUpdate, AttendanceIn, DepartmentCreate, ShiftCreate, ShiftReportIn,
+from app.schemas import (AssignmentCreate, AssignmentUpdate, AttendanceIn, DepartmentCreate, MediaOutputIn, ShiftCreate, ShiftReportIn,
     TaskCreate, TaskUpdate, TimetableCreate, UserCreate, UserUpdate, VerificationIn)
 from app.services.audit import record_audit
 
@@ -287,6 +287,7 @@ def can_edit_timetable(item: Timetable, actor: User):
 
 def assignment_json(a: TimetableAssignment):
     return {"id": a.id, "work_date": str(a.work_date), "shift_id": a.shift_id, "shift": a.shift.name if a.shift else "",
+        "shift_start": a.shift.start_time if a.shift else "", "shift_end": a.shift.end_time if a.shift else "",
         "employee_id": a.employee_id, "employee": a.employee.full_name if a.employee else "",
         "leader_id": a.leader_id, "leader": a.leader.full_name if a.leader else "",
         "editor_id": a.editor_id, "editor": a.editor.full_name if a.editor else "",
@@ -778,6 +779,98 @@ def list_shift_reports(report_date: date | None = None, db: Session = Depends(ge
     return [{"id": x.id, "date": str(x.report_date), "shift_id": x.shift_id, "submitted_by": x.submitted_by_id,
         "unfinished": x.unfinished, "challenges": x.challenges, "handover": x.handover,
         "attendance_notes": x.attendance_notes, "created_at": x.created_at.isoformat()} for x in db.scalars(query)]
+
+
+def _media_output_entry_json(row: MediaOutputEntry) -> dict:
+    return {"id": row.id, "work_date": row.work_date.isoformat(), "employee_id": row.employee_id,
+            "employee": row.employee.full_name, "programme_name": row.programme_name,
+            "episodes_count": row.episodes_count, "live_count": row.live_count, "story_count": row.story_count,
+            "client_production_count": row.client_production_count, "notes": row.notes,
+            "entered_by_id": row.entered_by_id, "entered_by": row.entered_by.full_name,
+            "created_at": row.created_at.isoformat() + "Z"}
+
+
+@router.get("/media-output/eligible")
+def media_output_eligible(work_date: date, db: Session = Depends(get_db),
+                          actor: User = Depends(require_roles(HEAD, EDITOR, SHIFT_LEADER))):
+    eligible_roles = {HEAD, EDITOR, SHIFT_LEADER, STAFF}
+    query = select(User).where(User.active.is_(True), User.role_id.in_(eligible_roles))
+    if actor.role_id == EDITOR:
+        scheduled = select(TimetableAssignment.employee_id).join(Timetable).where(
+            Timetable.status == "Published", TimetableAssignment.editor_id == actor.id,
+            TimetableAssignment.work_date == work_date)
+        query = query.where((User.id == actor.id) | User.id.in_(scheduled))
+    elif actor.role_id == SHIFT_LEADER:
+        scheduled = select(TimetableAssignment.employee_id).join(Timetable).where(
+            Timetable.status == "Published", TimetableAssignment.leader_id == actor.id,
+            TimetableAssignment.work_date == work_date)
+        query = query.where((User.id == actor.id) | User.id.in_(scheduled))
+    return [user_json(user) for user in db.scalars(query.order_by(User.full_name))]
+
+
+@router.post("/media-output", status_code=201)
+def create_media_output(body: MediaOutputIn, db: Session = Depends(get_db),
+                        actor: User = Depends(require_roles(HEAD, EDITOR, SHIFT_LEADER))):
+    employee = db.get(User, body.employee_id)
+    if not employee or not employee.active or employee.role_id not in {HEAD, EDITOR, SHIFT_LEADER, STAFF}:
+        raise HTTPException(422, "Select an active office employee")
+    if actor.role_id == EDITOR and employee.id != actor.id and not db.scalar(select(TimetableAssignment.id).join(Timetable).where(
+            Timetable.status == "Published", TimetableAssignment.editor_id == actor.id,
+            TimetableAssignment.employee_id == employee.id, TimetableAssignment.work_date == body.work_date)):
+        raise HTTPException(403, "Editors may enter output only for employees assigned to them on that published date")
+    if actor.role_id == SHIFT_LEADER and employee.id != actor.id and not db.scalar(select(TimetableAssignment.id).join(Timetable).where(
+            Timetable.status == "Published", TimetableAssignment.leader_id == actor.id,
+            TimetableAssignment.employee_id == employee.id, TimetableAssignment.work_date == body.work_date)):
+        raise HTTPException(403, "Shift leaders may enter output only for employees assigned to their published shift on that date")
+    row = MediaOutputEntry(entered_by_id=actor.id, **body.model_dump())
+    db.add(row); db.flush()
+    audit_commit(db, actor, "media_output_recorded", "media_output_entry", row.id,
+                 {"work_date": body.work_date.isoformat(), "employee_id": body.employee_id,
+                  "programme_name": body.programme_name, "episodes": body.episodes_count,
+                  "live": body.live_count, "stories": body.story_count,
+                  "client_productions": body.client_production_count})
+    return _media_output_entry_json(row)
+
+
+@router.get("/media-output")
+def list_media_output(month: str, sort_by: str = "episodes_count", direction: str = "desc",
+                      db: Session = Depends(get_db), actor: User = Depends(require_roles(HEAD, EDITOR, SHIFT_LEADER))):
+    try:
+        first_day = date.fromisoformat(month + "-01")
+    except ValueError as exc:
+        raise HTTPException(422, "Month must use YYYY-MM format") from exc
+    if len(month) != 7:
+        raise HTTPException(422, "Month must use YYYY-MM format")
+    next_month = date(first_day.year + (first_day.month == 12), first_day.month % 12 + 1, 1)
+    allowed_sorts = {"episodes_count", "live_count", "story_count", "client_production_count", "employee"}
+    if sort_by not in allowed_sorts or direction not in {"asc", "desc"}:
+        raise HTTPException(422, "Invalid output sort")
+    query = select(MediaOutputEntry).options(joinedload(MediaOutputEntry.employee), joinedload(MediaOutputEntry.entered_by)).where(
+        MediaOutputEntry.work_date >= first_day, MediaOutputEntry.work_date < next_month)
+    if actor.role_id != HEAD:
+        query = query.where(MediaOutputEntry.entered_by_id == actor.id)
+    rows = [_media_output_entry_json(row) for row in db.scalars(query).all()]
+    totals: dict[int, dict] = {}
+    for row in rows:
+        person = totals.setdefault(row["employee_id"], {"employee_id": row["employee_id"], "employee": row["employee"],
+            "episodes_count": 0, "live_count": 0, "story_count": 0, "client_production_count": 0, "record_count": 0})
+        for field in ("episodes_count", "live_count", "story_count", "client_production_count"):
+            person[field] += row[field]
+        person["record_count"] += 1
+    if actor.role_id == HEAD:
+        all_people = db.scalars(select(User).where(User.active.is_(True),
+            User.role_id.in_({HEAD, EDITOR, SHIFT_LEADER, STAFF})).order_by(User.full_name)).all()
+        for person in all_people:
+            totals.setdefault(person.id, {"employee_id": person.id, "employee": person.full_name,
+                "episodes_count": 0, "live_count": 0, "story_count": 0,
+                "client_production_count": 0, "record_count": 0})
+    summary = list(totals.values())
+    key = (lambda row: row["employee"].casefold()) if sort_by == "employee" else (lambda row: row[sort_by])
+    summary.sort(key=key, reverse=direction == "desc")
+    rows.sort(key=lambda row: (row["work_date"], row["employee"].casefold()), reverse=True)
+    return {"month": month, "sort_by": sort_by, "direction": direction, "summary": summary, "entries": rows,
+            "totals": {field: sum(row[field] for row in summary) for field in
+                       ("episodes_count", "live_count", "story_count", "client_production_count")}}
 
 
 @router.post("/attendance", status_code=201)

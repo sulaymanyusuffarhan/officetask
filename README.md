@@ -1,6 +1,6 @@
 # Office Task & Performance Management System
 
-A self-hosted FastAPI/PostgreSQL web application for an office LAN. The repository includes local sign-in, role-scoped accounts, weekly timetable and task workflows, performance reporting, equipment custody, and a manual-first TBC Digital social media reporting module for YouTube, Facebook, Instagram, X and TikTok, supporting multiple separately reported profiles per platform. Social reports do not require APIs or credentials; weekly entry/import, private evidence, approval, quarterly consolidation, charts and PDF/XLSX exports are included. API tests and chart-renderer tests are available, but Windows/PostgreSQL/browser/LAN acceptance remains required before production use.
+A self-hosted FastAPI/PostgreSQL web application for an office LAN. The repository includes local sign-in, role-scoped accounts, weekly timetable and task workflows, performance reporting, equipment custody, daily media-output logging with monthly per-person summaries, and a manual-first TBC Digital social media reporting module for YouTube, Facebook, Instagram, X and TikTok, supporting multiple separately reported profiles per platform. Social reports do not require APIs or credentials; weekly entry/import, private evidence, approval, quarterly consolidation, charts and PDF/XLSX exports are included. API tests and chart-renderer tests are available, but Windows/PostgreSQL/browser/LAN acceptance remains required before production use.
 
 > **Deployment status:** Core workflows and tests are implemented, but the complete seven-device Windows 11 acceptance exercise, Docker Compose runtime, firewall restrictions, HTTPS on the office Wi-Fi, scheduled-task behavior, backup/restore drill and simultaneous-user load test have **not** been validated in this development environment. Do not treat this branch as security-certified or put real personnel records into production until your IT administrator has followed the hardening and recovery gates in `docs/WINDOWS_INSTALLATION.md` and `docs/SECURITY.md`.
 
@@ -75,6 +75,7 @@ To use Compose, copy `.env.example` to `.env`, replace both example secrets, cho
 - [User manual](docs/USER_MANUAL.md)
 - [Equipment & shift custody module](docs/EQUIPMENT_MANAGEMENT.md)
 - [TBC Digital social media reporting](docs/SOCIAL_MEDIA_REPORTING.md)
+- [Daily media-output desk log](docs/MEDIA_OUTPUT_REPORTING.md)
 - [System architecture](docs/ARCHITECTURE.md)
 - [Security and deployment gates](docs/SECURITY.md)
 - [Backup and recovery](docs/BACKUP_RECOVERY.md)

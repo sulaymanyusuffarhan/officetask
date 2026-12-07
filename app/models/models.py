@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -163,6 +163,27 @@ class ShiftReport(Base):
     handover: Mapped[str] = mapped_column(Text, default="", nullable=False)
     attendance_notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
+class MediaOutputEntry(Base):
+    """Daily desk-entered media output counts for a named person and programme."""
+    __tablename__ = "media_output_entries"
+    __table_args__ = (CheckConstraint(
+        "episodes_count >= 0 AND live_count >= 0 AND story_count >= 0 AND client_production_count >= 0",
+        name="ck_media_output_nonnegative_counts"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    work_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    entered_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    programme_name: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    episodes_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    live_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    story_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    client_production_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    employee: Mapped[User] = relationship(foreign_keys=[employee_id])
+    entered_by: Mapped[User] = relationship(foreign_keys=[entered_by_id])
 
 
 class AttendanceRecord(Base):

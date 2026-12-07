@@ -35,6 +35,7 @@ The interface has Overview, Tasks, Weekly timetable, Shift reports and (for the 
 - Assign day-to-day tasks to employees listed for your published timetable shifts. The picker shows staff assigned to you on published timetables within the next seven days; the task assignment date must match their scheduled date. If the picker is empty, ask the Head to publish the timetable with your editor assignment, then sign out and back in.
 - View your assignment queue, open a submission and choose Verify, Request correction or Reject. Add clear actionable feedback. Never verify your own work; the server enforces the independent-review restriction.
 - Record the shift handover, unfinished responsibilities, challenges and attendance notes at shift end.
+- In Shift reports, the authorized desk/editor/shift leader can enter daily media output per person and programme: programmes/kipindi, live broadcasts, stories, and client productions. The Head can review monthly totals by person, sort by any output measure, and inspect the underlying daily records. Editors and shift leaders are restricted to output records they entered and staff within their published assignment scope. These are manually entered counts—not automatically inferred from assignments.
 
 ## Shift leader
 
@@ -66,7 +67,7 @@ This is a manual-first reporting workflow. It requires no platform APIs, develop
 - **Quarterly:** generate a quarter from approved weekly records, review the displayed coverage/N/A counts and saved calculations, add management analysis, and submit for Head approval. This is consolidation—do not re-enter weekly figures. Approved quarters are immutable.
 - **Charts and exports:** filter by date and platform; select weekly, monthly or quarterly growth. Charts show account-specific series and comparisons for audience growth, engagement, reach, impressions, views, posts and videos; separate accounts are not blended. Weekly and quarterly PDF/Excel exports are available. They use saved records, and unavailable totals remain N/A.
 
-See [TBC Digital social media reporting](SOCIAL_MEDIA_REPORTING.md) for the formula definitions, import columns and evidence rules. Use only figures copied from authentic analytics evidence; automated tests use isolated sample fixtures that are not official performance data.
+See [TBC Digital social media reporting](SOCIAL_MEDIA_REPORTING.md) for the formula definitions, import columns and evidence rules. Use only figures copied from authentic analytics evidence; automated tests use isolated sample fixtures that are not official performance data. See [Daily media-output desk log](MEDIA_OUTPUT_REPORTING.md) for timetable examples, entry roles and monthly summaries.
 
 ## System administrator
 
